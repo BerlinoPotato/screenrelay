@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Screen Relay 0.2.0 | Setup guide</title>
+<title>Screen Relay 0.3.0 | Setup guide</title>
 <style>
 :root{--ink:#1d2939;--muted:#4a5b68;--paper:#f5f7f7;--line:#cbd6d9;--blue:#264f68;--pale:#e6eff0;--white:#fff;font:16px/1.48 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--paper)}
 *{box-sizing:border-box}body{margin:0}main{max-width:1200px;margin:auto;padding:clamp(18px,4vw,50px)}h1,h2,h3,p{margin:0}h1{font:500 clamp(2.15rem,4.5vw,3.7rem)/1.04 Georgia,serif;letter-spacing:-.045em;max-width:24ch}h2{font-size:1.04rem;font-weight:620}h3{font-size:1rem;font-weight:620}a{color:#1d576e;text-underline-offset:3px}header>p{max-width:77ch;color:var(--muted);margin-top:14px}button,input{font:inherit}button{cursor:pointer;line-height:1.2;color:var(--ink);background:white;border:1px solid #b9c8cc;border-radius:7px;min-height:37px;padding:7px 13px}button:hover{background:#edf4f5}button.primary{background:var(--blue);color:white;border-color:var(--blue)}button.primary:hover{background:#1f435a}button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #157aa0;outline-offset:3px}button:disabled{cursor:default;opacity:.6}input[type=radio],input[type=checkbox]{accent-color:var(--blue);width:16px;height:16px}button,summary,label{touch-action:manipulation}[hidden]{display:none!important}
@@ -139,7 +139,7 @@ header>p{max-width:80ch}h1{max-width:28ch}.desktop{min-height:335px}.desktop.liv
 <div class="g-help"><button id="trouble" aria-expanded="false" aria-controls="recovery">I’m stuck</button><div id="recovery" hidden></div></div><div class="g-actions"><button id="backStep">Back</button><button class="primary" id="advance">Next</button></div></div>
 <div id="outcome" hidden><h2 tabindex="-1" id="outcomeTitle">Device check complete</h2><p id="outcomeNote"></p><div class="g-summary"><pre id="summaryText"></pre><button id="export">Save summary</button><button id="reviewLast">Back</button></div></div></section></div>
 <div class="g-foot"><p class="g-sub" id="savedState"></p><div class="g-reset"><button id="resetStep">Start over</button><span id="resetAsk" hidden>Clear this device’s observations?</span><button id="keep" hidden>Keep progress</button><button id="resetConfirm" hidden>Clear progress</button></div>
-<p class="g-sub">Screen Relay 0.2.0 for Windows x64. Try QR setup with sample values or open the playback demo to see a received test clip.</p></div></section>
+<p class="g-sub">Screen Relay 0.3.0 for Windows x64. Try QR setup with sample values or open the playback demo to see a received test clip.</p></div></section>
 <section id="reviewPane" hidden><header>
 <h1>Preview a screen broadcast to Windows</h1>
 <p>Install <strong>pocketScreen</strong> on the iPhone or iPad. Give it the laptop’s address and stream key, then start a broadcast. The laptop opens a window shaped like the picture and plays the app’s audio.</p>
@@ -290,7 +290,7 @@ const steps=[
  expected:'pocketScreen opens on DEVICE.',check:'Both devices share my trusted network, and pocketScreen is installed.',
  link:['pocketScreen in the App Store','https://apps.apple.com/th/app/pocketscreen/id6799185893'],
  help:['Check Settings > General > About for the device’s OS version. A guest network can isolate devices even when the Wi-Fi name matches. Use a trusted network that allows devices to communicate.']},
- {action:'Extract the complete Windows zip and open Screen Relay.exe from the 0.2.0 folder. Click Start receiver. If several private networks appear, choose the one shared with DEVICE and click Start receiver again.',
+ {action:'Extract the complete Windows ZIP and open Screen Relay.exe inside the extracted folder. Click Start receiver. If several private networks appear, choose the one shared with DEVICE and click Start receiver again.',
  expected:'The laptop shows a QR code, a Server URL and a four-digit stream key. Keep this window open.',
  check:'I can see the current connection details on the laptop.',
  link:['Windows network settings','https://support.microsoft.com/en-us/windows/experience/connectivity-networking/essential-network-settings-and-tasks-in-windows'],
@@ -348,12 +348,12 @@ const current=()=>data[data.device],subst=t=>t.replaceAll('DEVICE',data.device);
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(data))}catch{saved=false}}
 function stateNote(){
  const storage=saved?'Manual observations are saved in this browser, separately for each device.':'This browser can keep progress only while this page stays open.';
- el('savedState').textContent=storage+(current().preparedIn?' Device preparation was confirmed in 0.1.0. Check the QR connection in 0.2.0.':'');
+ el('savedState').textContent=storage+(current().preparedIn?' Device preparation was confirmed in 0.1.0. Check the QR connection in the current receiver.':'');
 }
 function resetPrompt(open){el('resetStep').hidden=open;for(const id of ['resetAsk','keep','resetConfirm'])el(id).hidden=!open}
 function hideHelp(){el('recovery').hidden=true;el('trouble').setAttribute('aria-expanded','false')}
 function summary(){
- return ['Screen Relay 0.2.0','Manual device observations',...['iPhone','iPad'].map(d=>d+' — '+steps.map((v,i)=>short[i]+' '+(data[d].done[i]?'confirmed':'unchecked')+(i===0&&data[d].preparedIn?' in 0.1.0':'')).join(', ')),
+ return ['Screen Relay 0.3.0','Manual device observations',...['iPhone','iPad'].map(d=>d+' — '+steps.map((v,i)=>short[i]+' '+(data[d].done[i]?'confirmed':'unchecked')+(i===0&&data[d].preparedIn?' in 0.1.0':'')).join(', ')),
  'This checklist contains personal observations. Automated Windows tests are described in the connection preview.'].join('\n');
 }
 function draw(focus=false){
