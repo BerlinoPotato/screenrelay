@@ -102,12 +102,8 @@ final class Broadcast {
         do {
             try await stream.setAudioSettings(AudioCodecSettings(bitRate: 128_000, sampleRate: 48_000, format: .aac))
             await stream.setVideoInputBufferCounts(2)
-            guard stage == .starting else { return }
-            _ = try await connection.connect(destination.server.absoluteString)
-            guard stage == .starting else { try? await connection.close(); return }
-            _ = try await stream.publish(destination.key)
-            guard stage == .starting else { try? await connection.close(); return }
             let statuses = await connection.status
+            guard stage == .starting else { return }
             workers.append(Task { [weak self] in
                 for await event in statuses {
                     guard !Task.isCancelled else { return }
@@ -117,6 +113,10 @@ final class Broadcast {
                     }
                 }
             })
+            _ = try await connection.connect(destination.server.absoluteString)
+            guard stage == .starting else { try? await connection.close(); return }
+            _ = try await stream.publish(destination.key)
+            guard stage == .starting else { try? await connection.close(); return }
             let output = CaptureOutput(self)
             self.output = output
             let config = SCStreamConfiguration()

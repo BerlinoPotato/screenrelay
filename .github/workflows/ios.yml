@@ -25,6 +25,12 @@ jobs:
           swiftc -target arm64-apple-macos14.0 -import-objc-header ScreenRelay/Core/RelayRules.h \
             Tests/PairingTests.swift ScreenRelay/Pairing.swift "$RUNNER_TEMP/rules.o" -o "$RUNNER_TEMP/pairing"
           "$RUNNER_TEMP/pairing"
+      - name: Verify rotation and app-audio sample conversion
+        working-directory: ios
+        run: |
+          swiftc -target arm64-apple-macos27.0 -import-objc-header ScreenRelay/Core/RelayRules.h \
+            Tests/FrameTests.swift ScreenRelay/FrameEncoderInput.swift "$RUNNER_TEMP/rules.o" -o "$RUNNER_TEMP/frames"
+          "$RUNNER_TEMP/frames"
       - name: Build unsigned iPhone and iPad app
         working-directory: ios
         run: |
@@ -33,3 +39,10 @@ jobs:
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ScreenRelayBuild" \
             CODE_SIGNING_ALLOWED=NO build
           test -x "$RUNNER_TEMP/ScreenRelayBuild/Build/Products/Release-iphoneos/ScreenRelay.app/ScreenRelay"
+          ditto -c -k --keepParent "$RUNNER_TEMP/ScreenRelayBuild/Build/Products/Release-iphoneos/ScreenRelay.app" "$RUNNER_TEMP/ScreenRelay-unsigned.zip"
+      - name: Keep the unsigned developer build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScreenRelay-unsigned-developer-build
+          path: ${{ runner.temp }}/ScreenRelay-unsigned.zip
+          retention-days: 14
