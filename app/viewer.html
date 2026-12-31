@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen Relay</title><style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f3f6f7;color:#1d3540;font:1rem/1.5 "Segoe UI",system-ui,sans-serif}
+main{margin:clamp(.6rem,4vh,3rem) auto;padding:0 clamp(.6rem,3vw,2rem);max-width:90rem}
+article{overflow:hidden;background:white;border:1px solid #c6d2d5;border-radius:.55rem}
+header,.actions{display:flex;align-items:center;justify-content:space-between;gap:.65rem;padding:.8rem 1.15rem}
+header{border-bottom:1px solid #dbe3e5}h1{font-size:1.12rem;margin:0;overflow-wrap:anywhere}
+#status,#notice{font-size:.92rem;color:#47606a}h2{font-size:1.22rem;margin:0 0 .5rem}
+button{cursor:pointer;font:inherit;font-size:.94rem;color:inherit;background:#edf3f4;border:1px solid #bac9cd;
+  border-radius:.35rem;padding:.46rem .85rem;min-height:2.6rem}
+button:hover{background:#e0eaed}button:disabled{opacity:.55}
+:focus-visible{outline:2px solid #28627a;outline-offset:2px}
+@media(forced-colors:active){:focus-visible{outline-color:Highlight}}
+.pair{display:flex;align-items:center;flex-wrap:wrap;gap:1.2rem;padding:1.2rem}
+.pair img{width:10rem;height:10rem;image-rendering:pixelated}
+ol{margin:.4rem 0;padding-left:1.25rem}li+li{margin-top:.25rem}
+details{border-top:1px solid #dbe3e5;padding:.8rem 0;margin:0 1.2rem}summary{cursor:pointer}
+label{display:block;margin:.5rem 0 .2rem;font-size:.88rem}
+.field{display:flex;gap:.5rem;align-items:center}.field input{width:min(100%,33rem);min-width:0;
+ font:1rem/1.4 ui-monospace,monospace;border:1px solid #bfced1;border-radius:.3rem;padding:.45rem}
+#key{width:6rem}#player{background:#111a20}video{width:100%;height:calc(100dvh - 12rem);
+ min-height:10rem;display:block;object-fit:contain;background:#111a20}
+.actions{justify-content:flex-end;background:white}
+#player:fullscreen{display:flex;flex-direction:column}
+#player:fullscreen video{flex:1;min-height:0}
+#offline,#notice{margin:.8rem 1.2rem}#notice:empty{display:none}
+@media(max-width:400px){main{padding:0;margin:0}.pair img{width:8rem;height:8rem}}
+</style><script src="hls.min.js" defer></script><script src="viewer.js" defer></script></head>
+<body><main><article><header><div><h1>$name</h1><div id="status" role="status">Waiting for a broadcast</div></div>
+<button id="stop">Stop receiver</button></header>
+<section id="join" aria-labelledby="connect"><div class="pair"><img src="qr.svg" alt="Scan this QR code with Screen Relay">
+<div><h2 id="connect">Connect your device</h2><ol><li>Open Screen Relay on your iPhone or iPad.</li>
+<li>Tap <strong>Scan laptop QR</strong>.</li><li>Tap <strong>Share screen</strong> and confirm.</li></ol></div></div>
+<details><summary>Connect manually</summary>
+<label for="link">Setup link</label><div class="field"><input id="link" readonly value="$link"><button data-copy="link">Copy link</button></div>
+<label for="key">Four-digit key</label><div class="field"><input id="key" readonly value="$key"><button data-copy="key">Copy key</button></div>
+</details><details><summary>Using pocketScreen?</summary>
+<p>Scan the same QR code with <strong>Apple Camera</strong> and open the connection page.
+Copy its server URL. In pocketScreen, select <strong>RTMP</strong>, paste the URL and enter
+the four-digit key from the page. Choose <strong>App audio</strong>, then start the broadcast.</p>
+</details></section>
+<section id="player" aria-label="Screen playback" hidden><video autoplay muted playsinline aria-label="Device screen"></video>
+<div class="actions"><button id="sound" aria-pressed="false">Enable sound</button><button id="full">Full screen</button></div></section>
+<p id="offline" hidden>Open the web viewer from Screen Relay on this laptop.</p><p id="notice" role="status"></p>
+</article></main></body></html>

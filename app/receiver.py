@@ -10,6 +10,7 @@ import subprocess
 
 from phone_setup import PhoneSetup
 from winjob import OwnedProcess
+from web_viewer import WebViewer
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,8 @@ class Session:
         if not engine.is_file() or not config.is_file():
             raise ReceiverError("Receiver files are missing. Extract the complete Screen Relay folder and retry.")
         self.interface = interface
+        self._engine = engine
+        self._viewer = None
         ip = ipaddress.IPv4Address(interface.address)
         if ip.is_unspecified or ip.is_multicast or not 1 <= interface.prefix_length <= 32:
             raise ReceiverError("Choose a private network with a usable IPv4 address.")
@@ -123,6 +126,27 @@ class Session:
             # The controller can still show the two working RTMP fields.
             pass
 
+    def open_web_viewer(self):
+        if not self.setup_url:
+            raise ReceiverError("The pairing link is unavailable. Restart the receiver and check its setup port.")
+        if not self.process.running():
+            raise ReceiverError("The receiver is offline. Restart it and try again.")
+        if self._viewer is not None:
+            if self._viewer.process.running():
+                return self._viewer.new_invitation()
+            self._viewer.close()
+            self._viewer = None
+        try:
+            hls_port = _available_port("127.0.0.1", 0, exclude=(self.port, self.rtsp_port))
+            self._viewer = WebViewer(self._engine, self, hls_port)
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise ReceiverError("The local web viewer could not start. Check the extracted receiver files and retry.") from exc
+        return self._viewer.new_invitation()
+
+    @property
+    def viewer_stop_requested(self):
+        return self._viewer is not None and self._viewer.stop_requested.is_set()
+
     def probe(self):
         """404 means our reader is up but no stream is ready. 200 means tracks are ready."""
         packet = f"DESCRIBE {self.playback_url} RTSP/1.0\r\nCSeq: 1\r\nAccept: application/sdp\r\n\r\n"
@@ -139,9 +163,14 @@ class Session:
 
     def close(self):
         try:
-            if self._setup is not None:
-                self._setup.close()
-                self._setup = None
-                self.setup_url = None
+            if self._viewer is not None:
+                self._viewer.close()
+                self._viewer = None
         finally:
-            self.process.close()
+            try:
+                if self._setup is not None:
+                    self._setup.close()
+                    self._setup = None
+                    self.setup_url = None
+            finally:
+                self.process.close()

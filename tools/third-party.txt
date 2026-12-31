@@ -1,4 +1,4 @@
-Screen Relay 0.2.0 for Windows x64
+Screen Relay 0.3.0 for Windows x64
 
 The controller, Windows launcher and offline guide are part of this project.
 Project Nayuki QR Code Generator 1.8.0 (MIT) is included in app/qrcodegen.py
@@ -9,6 +9,10 @@ The following runtime components are supplied as separate, replaceable files.
 MediaMTX 1.23.0, MIT. The unmodified Windows AMD64 release runs as a child process.
 https://github.com/bluenviron/mediamtx/releases/tag/v1.23.0
 https://github.com/bluenviron/mediamtx/tree/v1.23.0
+
+The browser viewer loads the hls.js player embedded in MediaMTX locally.
+See Hls-js-LICENSE.txt and Apache-2.0.txt.
+https://github.com/video-dev/hls.js
 
 CPython 3.15.2. See Python-LICENSE.txt for the interpreter, standard library
 and the incorporated third-party notices.

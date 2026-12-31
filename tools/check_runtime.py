@@ -17,7 +17,11 @@ from PySide6.QtMultimedia import QMediaPlayer, QAudioBufferOutput
 from PySide6.QtMultimediaWidgets import QVideoWidget
 import screenrelay
 root = Path(sys.executable).resolve().parent.parent
-assert screenrelay.VERSION == '0.2.0', 'Packaged application version is stale'
+assert screenrelay.VERSION == '0.3.0', 'Packaged application version is stale'
+for asset in ("viewer.yml", "viewer.html", "viewer.js", "web_viewer.py"):
+    assert (root / "app" / asset).is_file(), f"Missing viewer asset {asset}"
+for guide in ("Guide.html", "native-setup.html"):
+    assert (root / guide).is_file(), f"Missing guide {guide}"
 from qrcodegen import QrCode
 assert QrCode.encode_text('sample setup address', QrCode.Ecc.MEDIUM).get_size() >= 21
 import phone_setup

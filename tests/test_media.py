@@ -1,14 +1,17 @@
 """Exercise the controller with two synthetic broadcasts and capture diagnostics privately."""
 import hashlib
+from http.cookiejar import CookieJar
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit
+from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / ".build"
@@ -26,7 +29,8 @@ def run_broadcasts(first="video"):
     clip = BUILD / "received-sample.mp4"
     app = QApplication([])
     w = ReceiverWindow(BUILD / "mediamtx-1.23.0" / "mediamtx.exe",
-                       lambda: [Interface("Test LAN", "127.0.0.1", 8)], lambda: None, port=0)
+                       lambda: [Interface("Test LAN", "127.0.0.1", 8)], lambda: None, port=0,
+                       browser_opener=lambda _: False)
 
     def until(condition, timeout=12):
         end = time.monotonic() + timeout
@@ -46,6 +50,7 @@ def run_broadcasts(first="video"):
 
     sender = None
     results = []
+    opened = []
     w.show()
     try:
         with patch("secrets.randbelow", return_value=29):
@@ -127,11 +132,41 @@ def run_broadcasts(first="video"):
                         assert max(b - a for a, b in zip(times, times[1:])) < 1.5
                 else:
                     results.append(len(set(pictures)))
+                if kind == "web-viewer":
+                    incumbent = w.player
+                    w.viewer.click()
+                    assert w.player is incumbent and w.playback.isVisible()
+                    w.browser_opener = lambda url: opened.append(url.toString()) or True
+                    w.viewer.click()
+                    assert opened and w.player is None and not w.playback.isVisible()
+                    url = urlsplit(opened[-1])
+                    assert url.hostname == "127.0.0.1" and url.path == "/" and url.fragment
+                    origin = f"{url.scheme}://{url.netloc}"
+                    web = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
+                    join = Request(origin + "/join", method="POST",
+                                   headers={"Origin": origin, "X-Screen-Relay-Invite": url.fragment})
+                    with web.open(join, timeout=3) as response:
+                        page = json.load(response)["page"]
+                    assert re.fullmatch(r"/watch/[0-9]+/", page)
+                    viewer = origin + page
+                    with web.open(viewer + "state", timeout=3) as response:
+                        assert json.load(response)["sharing"]
             sender.terminate()
             sender.wait(timeout=4)
             sender = None
             until(lambda: w.phase == "waiting" and not w.playback.isVisible() and w.player is None)
             assert w.key_field.text() == key
+            if kind == "web-viewer":
+                assert not w.pairing.isVisible()
+                request = Request(viewer + "stop", method="POST",
+                                  headers={"Origin": origin, "X-Screen-Relay": "stop"})
+                with web.open(request, timeout=3) as response:
+                    assert response.status == 204
+                until(lambda: w.phase == "off")
+                w.power.click()
+                until(lambda: w.phase == "waiting")
+                assert w.pairing.isVisible()
+                key = w.session.key
         return results
     finally:
         if sender is not None and sender.poll() is None:
@@ -168,6 +203,9 @@ class MediaTests(unittest.TestCase):
 
     def test_rotated_and_wrong_keys_and_second_publisher_preserve_incumbent(self):
         self.check_broadcasts("admission", 1)
+
+    def test_native_broadcast_moves_to_browser_and_restarts_after_viewer_stop(self):
+        self.check_broadcasts("web-viewer", 2)
 
 
 if __name__ == "__main__":

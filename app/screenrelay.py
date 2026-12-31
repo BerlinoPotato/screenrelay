@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from qrcodegen import QrCode
 from receiver import Interface, ReceiverError, Session, discover_interfaces
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -196,15 +196,18 @@ class PairingPanel(QScrollArea):
 
 class ReceiverWindow(QWidget):
     def __init__(self, engine_path=None, interface_provider=discover_interfaces,
-                 audio_output_factory=QAudioOutput, port=1935, guide_path=None, copy_to_clipboard=None):
+                 audio_output_factory=QAudioOutput, port=1935, guide_path=None, copy_to_clipboard=None,
+                 browser_opener=None):
         super().__init__()
         self.engine_path = Path(engine_path or PACKAGE_ROOT / "engine" / "mediamtx.exe")
         self.guide_path = Path(guide_path or PACKAGE_ROOT / "Guide.html")
         self.interface_provider = interface_provider
         self.audio_output_factory = audio_output_factory
         self.copy_to_clipboard = copy_to_clipboard or (lambda text: QApplication.clipboard().setText(text))
+        self.browser_opener = browser_opener or QDesktopServices.openUrl
         self.port = port
         self.phase = "off"
+        self.viewer_requested = self.viewer_active = False
         self.session = None
         self.player = self.sink = self.audio_output = self.media_devices = None
         self.workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="receiver")
@@ -291,7 +294,11 @@ class ReceiverWindow(QWidget):
         self.pairing = PairingPanel()
         layout.addWidget(self.pairing, 1)
         foot = QHBoxLayout()
+        self.viewer = QPushButton("Open web viewer")
+        self.viewer.clicked.connect(self._open_viewer)
+        foot.addWidget(self.viewer)
         self.feedback = QLabel()
+        self.feedback.setWordWrap(True)
         self.feedback.setObjectName("copyFeedback")
         foot.addWidget(self.feedback)
         foot.addStretch()
@@ -330,11 +337,34 @@ class ReceiverWindow(QWidget):
         """)
 
     def _open_guide(self):
-        dest = QUrl.fromLocalFile(str(self.guide_path.resolve()))
-        dest.setFragment("guide")
-        if not self.guide_path.is_file() or not QDesktopServices.openUrl(dest):
-            self.note.setText("Open Guide.html from the extracted Screen Relay folder.")
+        path = self.guide_path
+        native_guide = path.with_name("native-setup.html")
+        if self.viewer_active and native_guide.is_file():
+            path = native_guide
+        dest = QUrl.fromLocalFile(str(path.resolve()))
+        if path == self.guide_path:
+            dest.setFragment("guide")
+        if not path.is_file() or not self.browser_opener(dest):
+            self.note.setText(f"Open {path.name} from the extracted Screen Relay folder.")
             self.note.show()
+
+    def _open_viewer(self):
+        if self.phase in ("off", "choice"):
+            self.viewer_requested = True
+            self._toggle()
+            return
+        self.viewer_requested = False
+        try:
+            url = self.session.open_web_viewer()
+            if not self.browser_opener(QUrl(url)):
+                raise ReceiverError("Windows could not open the default browser. Check your default browser and retry.")
+        except ReceiverError as exc:
+            self._render(self.phase, str(exc))
+            return
+        self.viewer_active = True
+        self._release_player()
+        self.first_frame_deadline = self.decode_attempts = 0
+        self._render("waiting" if self.phase == "waiting" else "receiving")
 
     def _copy_field(self, field, caption):
         if self.session is not None and field.text() and self.fields.isVisible():
@@ -350,10 +380,14 @@ class ReceiverWindow(QWidget):
         self.status.setText(labels[phase])
         self.power.setText("Start receiver" if phase in ("off", "choice") else "Stop receiver")
         self.power.setEnabled(phase != "choice" or self.selected is not None)
-        self.fields.setVisible(phase in ("waiting", "opening"))
-        self.pairing.setVisible(phase == "waiting")
+        self.viewer.setEnabled(phase not in ("checking", "starting") and self.power.isEnabled())
+        show_pairing = phase == "waiting" and not self.viewer_active
+        self.fields.setVisible(phase in ("waiting", "opening") and not self.viewer_active)
+        self.pairing.setVisible(show_pairing)
         self.feedback.clear()
         self.networks.setVisible(phase == "choice")
+        if not detail and phase == "waiting" and self.viewer_active:
+            detail = "Pair your device in the web viewer."
         self.note.setText(detail)
         self.note.setVisible(bool(detail))
         palette = self.dot.palette()
@@ -362,7 +396,7 @@ class ReceiverWindow(QWidget):
         self.dot.setPalette(palette)
         self.layout().activate()
         height = self.minimumSizeHint().height()
-        if phase == "waiting":
+        if show_pairing:
             margins = self.layout().contentsMargins()
             width = self.width() - margins.left() - margins.right()
             height += max(0, self.pairing.preferred_height(width) - self.pairing.minimumHeight())
@@ -400,6 +434,7 @@ class ReceiverWindow(QWidget):
     def _choose(self, index):
         self.selected = self.choices[index]
         self.power.setEnabled(True)
+        self.viewer.setEnabled(True)
 
     def _networks_ready(self, interfaces):
         if self.session is not None:
@@ -440,6 +475,9 @@ class ReceiverWindow(QWidget):
         s = self.session
         if s is None:
             return
+        if s.viewer_stop_requested:
+            self.stop()
+            return
         if not s.process.running():
             self.stop("The receiver closed unexpectedly. Check the port and extracted files, then retry.")
             return
@@ -459,12 +497,17 @@ class ReceiverWindow(QWidget):
                     self.key_field.setText(s.key)
                     self.pairing.set_session(s)
                     self._render("waiting")
+                    if self.viewer_requested:
+                        self._open_viewer()
                 if status == 404:
                     self.first_frame_deadline = self.decode_attempts = 0
                     if self.player is not None:
                         self._release_player()
                     if self.phase != "waiting":
                         self._render("waiting")
+                elif self.viewer_active:
+                    if self.phase != "receiving":
+                        self._render("receiving")
                 elif self.phase != "unplayable" and self.player is None and now >= self.retry_player:
                     self._open_player()
                     if self.session is not s:
@@ -559,6 +602,7 @@ class ReceiverWindow(QWidget):
         if session is not None:
             session.close()
         self._release_player()
+        self.viewer_requested = self.viewer_active = False
         self.selected = None
         self.url_field.clear()
         self.key_field.clear()

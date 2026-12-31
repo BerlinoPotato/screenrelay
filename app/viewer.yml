@@ -1,0 +1,24 @@
+# Optional loopback HLS reader. Source URL, reader credentials and port live in memory.
+logLevel: error
+logDestinations: [stdout]
+ui: false
+api: false
+metrics: false
+pprof: false
+playback: false
+rtsp: false
+rtmp: false
+hls: true
+hlsAddress: 127.0.0.1:8888
+hlsAllowOrigins: []
+hlsAlwaysRemux: false
+hlsVariant: lowLatency
+hlsMuxerCloseAfter: 5s
+webrtc: false
+srt: false
+moq: false
+authInternalUsers: []
+paths:
+  screen:
+    sourceOnDemand: true
+    rtspTransport: tcp

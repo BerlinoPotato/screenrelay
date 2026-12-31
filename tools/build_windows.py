@@ -13,12 +13,11 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / ".build" / "portable-runtime"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 RELEASE = ROOT / "release" / f"Screen Relay {VERSION}"
 PYTHON = Path(sys.base_prefix)
 SITE = PYTHON / "Lib" / "site-packages"
 PYSIDE = SITE / "PySide6"
-REVIEW = ROOT / "docs/superpowers/specs/2026-12-31-wifi-receiver.html"
 ENGINE_HASH = "337b20b0c3c348dc96f7762734da7a71d1d37e4dfe4dcf291a88ffb467c193f7"
 BASE_INDEX = ROOT / ".build" / "portable-files.json"
 prepared = set()
@@ -91,6 +90,7 @@ def prepare():
             if name.endswith("/METADATA") or "/licenses/" in name or ("/sboms/" in name and name.endswith(".spdx.json")):
                 put(package.locate_file(f), notices / dist / Path(name.split("/", 1)[1]))
     put(ROOT / "tools/third-party.txt", notices / "Components.txt")
+    copy_files(ROOT / "tools/notices", notices, ["Hls-js-LICENSE.txt", "Apache-2.0.txt"])
     csc = Path(os.environ["SystemRoot"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     subprocess.run([csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/r:System.Windows.Forms.dll",
                     "/out:" + str(BASE / "Screen Relay.exe"), "/win32manifest:" + str(ROOT / "tools/launcher.manifest"),
@@ -109,9 +109,11 @@ def assemble(archive):
         if not src.is_relative_to(BASE.resolve()):
             raise ValueError("Invalid runtime manifest path")
         contents[Path(relative)] = src
-    for src in [*(ROOT / "app").glob("*.py"), ROOT / "app/receiver.yml"]:
+    app = ROOT / "app"
+    for src in [*app.glob("*.py"), app / "receiver.yml", app / "viewer.yml", app / "viewer.html", app / "viewer.js"]:
         contents[Path("app") / src.name] = src
-    contents[Path("Guide.html")] = REVIEW
+    for guide in ("Guide.html", "native-setup.html"):
+        contents[Path(guide)] = ROOT / "docs" / guide
     for relative, src in contents.items():
         put(src, RELEASE / relative)
     if archive:

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Screen Relay | Native sender setup</title>
+<style>
+:root{color-scheme:light;font:16px/1.55 "Segoe UI",system-ui,sans-serif;color:#213a46;background:#f3f7f7}*{box-sizing:border-box}
+main{max-width:50rem;margin:clamp(1.4rem,5vh,3.2rem) auto;padding:0 1.2rem}a{color:#275f75;text-underline-offset:3px}
+header p{max-width:68ch}.top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem;color:#48606b;font-size:.88rem}
+h1{font:500 clamp(2.5rem,7vw,4rem)/1.03 Georgia,serif;letter-spacing:-.04em;margin:1.4rem 0 .7rem}
+h2{font:600 1.45rem/1.2 "Segoe UI",system-ui;margin:.45rem 0}.step{background:white;border:1px solid #c8d6d9;padding:clamp(1rem,3vw,1.6rem);border-radius:.45rem}
+fieldset{border:0;margin:1rem 0;padding:0}legend{font-size:.9rem}fieldset label{display:inline-flex;align-items:center;gap:.35rem;padding:.35rem .6rem;border-radius:.3rem}label:has(input:checked){background:#deecee}
+input{accent-color:#295465}button{font:inherit;cursor:pointer;padding:.44rem .76rem;color:#234652;background:#edf4f4;border:1px solid #aabfc4;border-radius:.35rem}
+button.primary{background:#295465;color:#fff;border-color:#295465}button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:2px solid #2c7190;outline-offset:2px}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;margin:1rem 0 0}
+.overview{display:flex;gap:.3rem 1.7rem;flex-wrap:wrap;margin:0 0 1rem;padding-left:1.5rem;color:#50656c;font-size:.85rem}
+.overview li[aria-current=step]{color:#173e4d;font-weight:600}
+.check{display:flex;align-items:baseline;gap:.55rem;background:#edf4f3;padding:.55rem .65rem;border-radius:.3rem}
+.eyebrow,#saved{font-size:.84rem;color:#536975}.step p{margin:.7rem 0}.why{margin:.85rem 0;padding-top:.55rem;border-top:1px solid #dae3e5}.why summary,summary{cursor:pointer}
+#resetBox{padding:.8rem 0}#result{white-space:pre-wrap;overflow-wrap:anywhere}.footer{margin:1.4rem 0;color:#526a73;font-size:.9rem}
+[hidden]{display:none!important}@media(forced-colors:active){:focus-visible{outline-color:Highlight}button{border-color:ButtonText}}
+</style></head>
+<body><main><div class="top"><span>Screen Relay 0.3.0</span><a href="Guide.html#guide">Use pocketScreen instead</a></div>
+<header><h1>Share to your laptop</h1><p>Pair the Screen Relay app on your iPhone or iPad with the Windows receiver. The browser viewer on the laptop plays the picture and available app audio.</p></header>
+<fieldset><legend>Device</legend><label><input type="radio" name="device" value="iPhone" checked> iPhone</label><label><input type="radio" name="device" value="iPad"> iPad</label></fieldset>
+<ol id="overview" class="overview" aria-label="Setup steps"></ol>
+<section class="step" aria-labelledby="title"><span id="count" class="eyebrow"></span><h2 id="title" tabindex="-1"></h2><p id="action"></p><p id="outcome"></p>
+<label class="check" id="checkLine"><input id="seen" type="checkbox"><span id="checkText"></span></label>
+<details class="why" id="help"><summary>I'm stuck</summary><p id="fix"></p></details>
+<div id="result" hidden></div>
+<div class="actions"><button id="back">Back</button><button id="next" class="primary">Next</button><button id="download" hidden>Save my results</button></div></section>
+<p id="saved" role="status"></p><details><summary>Progress and privacy</summary><p>Check the boxes only for things you personally observed. This guide remembers progress on this browser when local storage is available. The saved summary contains only the device type and the checks you selected.</p>
+<button id="reset">Start over for this device</button><div id="resetBox" hidden><p>Clear the saved checks for <span id="resetDevice"></span>?</p><button id="confirm">Clear checks</button> <button id="cancel">Cancel</button></div></details>
+<p class="footer">Internet access is needed to download software and set up Apple signing. Mirroring uses your private Wi-Fi. Some apps restrict picture or audio capture.</p>
+<details><summary>Which Wi-Fi addresses can the native app use?</summary><p>Both devices must be on the same local subnet. The native app accepts laptop addresses beginning with 10., 192.168., 172.16. through 172.31., or 169.254. If a corporate network uses a different range or isolates devices, use a trusted home Wi-Fi network with one of these ranges.</p></details>
+<p class="footer"><a href="https://github.com/BerlinoPotato/screenrelay/releases">Project downloads</a> &nbsp; <a href="https://developer.apple.com/help/account/basics/about-your-developer-account">Apple device installation</a></p>
+<script>
+const steps=[
+ {short:'Install',title:'Install the signed sender',action:'This project has no signed iPhone or iPad download yet. If you have only Windows and an Apple device, choose “Use pocketScreen instead” above to mirror today. Continue here if you already have an Apple-signed Screen Relay build for your device.',outcome:'Before continuing, open Screen Relay on your iPhone or iPad.',check:'Screen Relay opens on this device.',fix:'For developers with a Mac and Xcode 27, open the iOS project, select a team and a unique bundle identifier, choose the connected device and run. The provisioning profile must support the requested capabilities. A TestFlight invitation also requires an Apple-signed build. Adding the GitHub page to your Home Screen opens this guide.'},
+ {short:'Start',title:'Open the Windows web viewer',action:'Extract the complete Screen Relay 0.3.0 Windows ZIP. Connect the laptop and device to the same trusted Wi-Fi. Run Screen Relay.exe and click Open web viewer. If asked, select the private network used by this device.',outcome:'Expected result: a page on this laptop shows a pairing QR code.',check:'I see the pairing QR in the laptop browser.',fix:'Check that Windows recognizes your trusted network as Private. A guest Wi-Fi can block devices from reaching one another. Reopen the viewer from Screen Relay if the default browser did not open.'},
+ {short:'Pair',title:'Pair this device',action:'In the Screen Relay phone or tablet app, scan the QR shown in the laptop browser. Allow camera and local network access when prompted. For manual pairing, enter the setup link and four digits from the current viewer session.',outcome:'Expected result: the sender displays the destination laptop.',check:'The sender shows my laptop.',fix:'Use the in-app scanner. If the receiver restarted, scan its new QR. For manual entry, include any leading zero in the key. Check Local Network permission for Screen Relay in Settings.'},
+ {short:'Share',title:'Share the full display',action:'Tap Share screen in the sender. In Apple’s sharing prompt, choose the full display and confirm. Switch to an ordinary app that permits capture.',outcome:'Expected result: the device picture appears in the laptop browser.',check:'I see the device picture while using another app.',fix:'Cancel and restart the share if you selected only the sender app. Use a local unprotected clip or the Home Screen to distinguish a capture restriction from a connection issue.'},
+ {short:'Sound',title:'Check sound and all four edges',action:'Enable sound in the laptop viewer. Play a local video with a familiar sound on your device. Rotate the device and inspect each edge. Use the viewer’s full-screen control if desired.',outcome:'Expected result: picture and sound play together, and all four edges remain visible in both orientations. A portrait image leaves room beside it on a wide monitor.',check:'I heard app audio and saw the full picture in both orientations.',fix:'Check the browser tab mute state and Windows output device. Try another unprotected clip. Device microphones are outside this workflow.'},
+ {short:'Stop',title:'Stop sharing',action:'Stop sharing from the device or Apple’s sharing indicator. Then click Stop receiver to close the laptop session.',outcome:'Expected result: the picture clears and the old pairing invitation stops working.',check:'The device stopped sharing and the laptop session ended.',fix:'Close the receiver if the connection was interrupted. Starting a new session creates a new invitation.'}
+];
+const $=id=>document.getElementById(id);
+const storageKey='screenrelay.native-guide.v1';
+const devices=['iPhone','iPad'];
+const fresh=()=>({position:0,done:steps.map(()=>false)});
+let device='iPhone',state={iPhone:fresh(),iPad:fresh()},persistent=true;
+try {
+ const old=JSON.parse(localStorage.getItem(storageKey)||'null');
+ for(const name of devices){const data=old?.[name];if(!Array.isArray(data?.done)||data.done.length!==steps.length)continue;
+   const done=data.done.map(v=>v===true);const gap=done.indexOf(false);if(gap>=0)done.fill(false,gap);
+   const limit=gap<0?steps.length:gap;state[name]={position:Math.min(limit,Math.max(0,Number.isInteger(data.position)?data.position:0)),done};}
+} catch {persistent=false}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{persistent=false}
+ $('saved').textContent=persistent?'Your observations are saved on this browser.':'Progress lasts only while this page is open.';}
+function summary(){return ['Screen Relay 0.3.0',device,'Manual observations',...steps.map((s,i)=>(state[device].done[i]?'Checked: ':'Unchecked: ')+s.check)].join('\n')}
+function draw(focus=false){
+ const current=state[device],i=current.position,finished=i===steps.length;const data=steps[i];
+ $('overview').replaceChildren(...steps.map((s,n)=>{const item=document.createElement('li');item.textContent=s.short;if(i===n)item.setAttribute('aria-current','step');return item}));
+ $('count').textContent=finished?'Finished':'Step '+(i+1)+' of '+steps.length;
+ $('title').textContent=finished?'Your device check is complete':data.title;
+ $('action').textContent=finished?'You can start a new share with a fresh laptop QR code.':data.action;
+ $('outcome').textContent=finished?'':data.outcome;$('checkLine').hidden=finished;$('help').hidden=finished;$('help').open=false;
+ if(!finished){$('seen').checked=current.done[i];$('checkText').textContent=data.check;$('fix').textContent=data.fix}
+ $('resetBox').hidden=true;$('back').disabled=i===0;$('next').hidden=finished;$('next').disabled=!finished&&!current.done[i];$('next').textContent=i===steps.length-1?'Finish':'Next';
+ $('download').hidden=!finished;$('result').hidden=!finished;$('result').textContent=finished?summary():'';
+ if(focus)$('title').focus({preventScroll:true});
+}
+document.querySelectorAll('input[name=device]').forEach(el=>el.onchange=()=>{device=el.value;draw()});
+$('seen').onchange=()=>{const row=state[device];row.done[row.position]=$('seen').checked;if(!$('seen').checked)row.done.fill(false,row.position);save();draw()};
+$('next').onclick=()=>{const row=state[device];if(row.position<steps.length&&row.done[row.position]){row.position++;save();draw(true)}};
+$('back').onclick=()=>{const row=state[device];if(row.position){row.position--;save();draw(true)}};
+$('reset').onclick=()=>{$('resetDevice').textContent=device;$('resetBox').hidden=false;$('cancel').focus()};
+$('cancel').onclick=()=>{$('resetBox').hidden=true;$('reset').focus()};
+$('confirm').onclick=()=>{state[device]=fresh();save();draw(true)};
+$('download').onclick=()=>{const object=URL.createObjectURL(new Blob([summary()+'\n'],{type:'text/plain'}));const link=document.createElement('a');link.href=object;link.download='Screen-Relay-'+device+'-checks.txt';link.click();setTimeout(()=>URL.revokeObjectURL(object),2000)};
+save();draw();
+</script></main></body></html>

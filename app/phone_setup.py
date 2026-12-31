@@ -2,6 +2,7 @@
 from html import escape
 from http.server import BaseHTTPRequestHandler
 import ipaddress
+import json
 import secrets
 import socket
 from socketserver import ThreadingTCPServer
@@ -77,12 +78,16 @@ class _Request(BaseHTTPRequestHandler):
             self.reply(403)
         elif server.stopping.is_set() or self.path != server.path:
             self.reply(404)
+        elif self.headers.get("Accept", "").strip().lower() == "application/json":
+            self.reply(200, server.pairing, "application/json")
         else:
             self.reply(200, server.page)
 
-    def reply(self, status, body=b""):
+    def reply(self, status, body=b"", media_type="text/html; charset=utf-8"):
         self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", media_type)
+        self.send_header("Vary", "Accept")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -98,18 +103,17 @@ class _Request(BaseHTTPRequestHandler):
         pass
 
 
-class PhoneSetup(ThreadingTCPServer):
+class SessionHTTPServer(ThreadingTCPServer):
+    """Bounded, in-memory HTTP service with interruptible session teardown."""
     request_queue_size = 8
 
-    def __init__(self, address, port, network, server_url, key):
-        self.network = network
-        self.path = "/setup/" + secrets.token_urlsafe(16)
-        self.page = _PAGE.substitute(server=escape(server_url), key=escape(key)).encode()
+    def __init__(self, address, port, handler):
         self.stopping = Event()
         self.clients = set()
         self.lock = Lock()
-        super().__init__((address, port), _Request)
-        self.url = f"http://{address}:{self.server_address[1]}{self.path}"
+        super().__init__((address, port), handler)
+
+    def start(self):
         self.worker = Thread(target=self.serve_forever, kwargs={"poll_interval": .05}, daemon=True)
         try:
             self.worker.start()
@@ -158,3 +162,15 @@ class PhoneSetup(ThreadingTCPServer):
                 socket.close(descriptor)
         self.server_close()  # Waits for handlers after interrupting their sockets.
         self.worker.join()
+
+
+class PhoneSetup(SessionHTTPServer):
+    def __init__(self, address, port, network, server_url, key):
+        self.network = network
+        self.path = "/setup/" + secrets.token_urlsafe(16)
+        self.page = _PAGE.substitute(server=escape(server_url), key=escape(key)).encode()
+        self.pairing = json.dumps({"version": 1, "name": socket.gethostname(),
+                                   "serverURL": server_url, "streamKey": key}).encode()
+        super().__init__(address, port, _Request)
+        self.url = f"http://{address}:{self.server_address[1]}{self.path}"
+        self.start()

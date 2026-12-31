@@ -3,8 +3,10 @@ from concurrent.futures import Future
 import os
 from pathlib import Path
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
@@ -12,7 +14,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QFont, QFontDatabase, QKeyEvent
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QScrollArea
-from screenrelay import ReceiverWindow
+from screenrelay import Interface, ReceiverError, ReceiverWindow
+
+
+class LocalSession:
+    def __init__(self, _, interface, port):
+        self.interface = interface
+        self.server_url = "rtmp://192.0.2.24:1935/live/example"
+        self.key = "0042"
+        self.setup_url = "http://192.0.2.24:6000/p/sample-only"
+        self.viewer_url = "http://127.0.0.1:6123/sample-only/"
+        self.viewer_stop_requested = self.closed = False
+        self.process = SimpleNamespace(running=lambda: not self.closed)
+
+    def open_web_viewer(self):
+        return self.viewer_url
+
+    def probe(self):
+        return 404
+
+    def close(self):
+        self.closed = True
 
 
 class ConnectionTests(unittest.TestCase):
@@ -28,8 +50,10 @@ class ConnectionTests(unittest.TestCase):
 
     def setUp(self):
         self.copies = []
+        self.opened = []
         self.window = ReceiverWindow(interface_provider=lambda: [], audio_output_factory=lambda: None,
-                                     copy_to_clipboard=self.copies.append)
+                                     copy_to_clipboard=self.copies.append,
+                                     browser_opener=lambda url: self.opened.append(url) or True)
         self.window.show()
         self.qt.processEvents()
         self.addCleanup(self.window.close)
@@ -37,7 +61,7 @@ class ConnectionTests(unittest.TestCase):
     def wait_for_sender(self, pin="0042", link="http://192.0.2.24:6000/p/sample-only"):
         session = SimpleNamespace(
             server_url="rtmp://192.0.2.24:1935/live/example", key=pin, setup_url=link,
-            process=SimpleNamespace(running=lambda: True), close=lambda: None)
+            process=SimpleNamespace(running=lambda: True), viewer_stop_requested=False, close=lambda: None)
         self.window.session = session
         self.window.next_scan = self.window.next_probe = float("inf")
         self.window._render("starting")
@@ -151,6 +175,155 @@ class ConnectionTests(unittest.TestCase):
         self.assertEqual(scroller.verticalScrollBar().value(), 0)
         steps = self.label("setupSteps")
         self.assertGreaterEqual(steps.height(), steps.heightForWidth(steps.width()))
+
+    def test_copy_feedback_fits_beside_viewer_at_minimum_width(self):
+        self.wait_for_sender()
+        self.window.resize(320, self.window.height())
+        self.copy_button("server url").click()
+        self.qt.processEvents()
+        feedback = self.window.feedback
+        metrics = feedback.fontMetrics()
+        if metrics.horizontalAdvance(feedback.text()) > feedback.width():
+            self.assertTrue(feedback.wordWrap(), "Copy feedback is clipped by the viewer button")
+            self.assertGreaterEqual(feedback.height(), feedback.heightForWidth(feedback.width()))
+        self.assertEqual(self.window.width(), 320)
+
+    def viewer_button(self):
+        matches = [b for b in self.window.findChildren(QPushButton) if b.text() == "Open web viewer"]
+        self.assertEqual(len(matches), 1, "Missing Open web viewer in the controller")
+        return matches[0]
+
+    def run_network_check(self):
+        self.window.network_future.result(timeout=2)
+        self.window._tick()
+
+    def finish_start(self):
+        self.run_network_check()
+        self.window.probe_future.result(timeout=2)
+        self.window._tick()
+
+    def set_status(self, status):
+        self.window.probe_future = Future()
+        self.window.probe_future.set_result(status)
+        self.window._tick()
+
+    def test_web_start_uses_selected_private_network_then_rechecks_it(self):
+        wifi = Interface("Wi-Fi", "192.0.2.24", 24)
+        lan = Interface("Ethernet", "192.0.2.44", 24)
+        opened = []
+        self.window.browser_opener = lambda url: opened.append(url.toString()) or True
+        self.window.interface_provider = lambda: [wifi, lan]
+        button = self.viewer_button()
+        self.assertLess(button.x(), self.window.guide.x())
+        self.assertEqual(button.y(), self.window.guide.y())
+        with patch("screenrelay.Session", LocalSession):
+            button.click()
+            self.run_network_check()
+            self.assertEqual(self.window.phase, "choice")
+            self.assertEqual(opened, [])
+            self.assertFalse(self.window.power.isEnabled())
+            self.window.network_group.button(1).click()
+            self.window.power.click()
+            self.finish_start()
+            session = self.window.session
+            self.assertIs(session.interface, lan)
+            self.assertEqual(opened, [session.viewer_url])
+            self.assertEqual(self.window.status.text(), "Waiting for a broadcast")
+            self.assertFalse(self.window.fields.isVisible() or self.window.pairing.isVisible())
+            self.assertIn("web viewer", self.window.note.text())
+            self.set_status(200)
+            self.assertEqual(self.window.status.text(), "Receiving")
+            self.assertIsNone(self.window.player)
+            self.set_status(404)
+            self.assertFalse(self.window.pairing.isVisible())
+            self.window.interface_provider = lambda: [wifi]
+            self.window.next_scan = 0
+            self.window._tick()
+            self.run_network_check()
+            self.assertEqual(self.window.phase, "off")
+            self.assertTrue(session.closed)
+            self.assertIn("network changed", self.window.note.text())
+            self.window.power.click()
+            self.finish_start()
+            self.assertTrue(self.window.pairing.isVisible())
+            self.assertEqual(opened, [session.viewer_url])
+
+    def test_failed_browser_launch_preserves_native_session_and_can_retry(self):
+        session = self.wait_for_sender()
+        session.open_web_viewer = lambda: "http://127.0.0.1:6123/sample-only/"
+        button = self.viewer_button()
+        self.window.browser_opener = lambda _: False
+        button.click()
+        self.assertIs(self.window.session, session)
+        self.assertTrue(self.window.pairing.isVisible())
+        self.assertIn("browser", self.window.note.text().lower())
+        self.window.browser_opener = lambda _: True
+        button.click()
+        self.assertFalse(self.window.pairing.isVisible())
+        session.viewer_stop_requested = True
+        self.window._tick()
+        self.assertEqual(self.window.phase, "off")
+        self.assertEqual(self.window.key_field.text(), "")
+
+    def test_switch_from_playback_only_releases_native_player_after_viewer_opens(self):
+        from PySide6.QtMultimedia import QMediaPlayer
+        session = self.wait_for_sender()
+        player = self.window.player = QMediaPlayer(self.window)
+        self.window.playback.show()
+        self.window._render("receiving")
+        session.open_web_viewer = lambda: "http://127.0.0.1:6123/sample-only/"
+        self.window.browser_opener = lambda _: False
+        button = self.viewer_button()
+        button.click()
+        self.assertIs(self.window.player, player)
+        self.assertTrue(self.window.playback.isVisible())
+        self.window.browser_opener = lambda _: True
+        button.click()
+        self.assertIsNone(self.window.player)
+        self.assertFalse(self.window.playback.isVisible())
+        self.set_status(200)
+        self.assertIsNone(self.window.player)
+        self.assertEqual(self.window.phase, "receiving")
+
+    def test_web_setup_error_after_start_preserves_native_pairing(self):
+        wifi = Interface("Wi-Fi", "192.0.2.24", 24)
+        self.window.interface_provider = lambda: [wifi]
+        self.window.browser_opener = lambda _: self.fail("A viewer URL was unavailable")
+        with patch("screenrelay.Session", LocalSession), patch.object(
+                LocalSession, "open_web_viewer", side_effect=ReceiverError("Viewer unavailable.")):
+            self.viewer_button().click()
+            self.finish_start()
+        self.assertEqual(self.window.phase, "waiting")
+        self.assertTrue(self.window.pairing.isVisible())
+        self.assertIn("Viewer unavailable.", self.window.note.text())
+
+    def test_no_private_network_opens_no_viewer(self):
+        self.window.browser_opener = lambda _: self.fail("No private network was selected")
+        self.viewer_button().click()
+        self.run_network_check()
+        self.assertEqual(self.window.phase, "off")
+        self.assertIn("Private", self.window.note.text())
+
+    def test_guide_opens_for_current_playback_mode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            classic = Path(folder, "Guide.html")
+            native = Path(folder, "native-setup.html")
+            classic.touch()
+            native.touch()
+            self.window.guide_path = classic
+            with patch("screenrelay.QDesktopServices.openUrl", return_value=False):
+                self.window.guide.click()
+                self.assertTrue(self.opened, "Setup guide must use the injected browser opener")
+                self.assertEqual(Path(self.opened[-1].toLocalFile()), classic)
+                self.assertEqual(self.opened[-1].fragment(), "guide")
+                session = self.wait_for_sender()
+                session.open_web_viewer = lambda: "http://127.0.0.1:6123/sample-only/"
+                self.viewer_button().click()
+                self.window.guide.click()
+                self.assertEqual(Path(self.opened[-1].toLocalFile()), native)
+                native.unlink()
+                self.window.guide.click()
+                self.assertEqual(Path(self.opened[-1].toLocalFile()), classic)
 
 
 if __name__ == "__main__":
