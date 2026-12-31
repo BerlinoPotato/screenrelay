@@ -1,0 +1,20 @@
+# Session-specific permissions and addresses are supplied only in the child environment.
+logLevel: error
+logDestinations: [stdout]
+rtspTransports: [tcp]
+rtspAddress: 127.0.0.1:8554
+rtmpAddress: 127.0.0.1:1935
+ui: false
+api: false
+metrics: false
+pprof: false
+playback: false
+hls: false
+webrtc: false
+srt: false
+moq: false
+authInternalUsers: []
+pathDefaults:
+  overridePublisher: false
+paths:
+  all_others: {}

@@ -1,0 +1,7 @@
+/.build/
+/release/
+/docs/superpowers/plans/
+__pycache__/
+*.py[cod]
+.env
+.env.*

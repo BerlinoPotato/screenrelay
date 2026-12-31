@@ -1,0 +1,36 @@
+Screen Relay 0.2.0 for Windows x64
+
+The controller, Windows launcher and offline guide are part of this project.
+Project Nayuki QR Code Generator 1.8.0 (MIT) is included in app/qrcodegen.py
+with its complete copyright notice and license. It generates QR codes locally.
+https://pypi.org/project/qrcodegen/1.8.0/
+The following runtime components are supplied as separate, replaceable files.
+
+MediaMTX 1.23.0, MIT. The unmodified Windows AMD64 release runs as a child process.
+https://github.com/bluenviron/mediamtx/releases/tag/v1.23.0
+https://github.com/bluenviron/mediamtx/tree/v1.23.0
+
+CPython 3.15.2. See Python-LICENSE.txt for the interpreter, standard library
+and the incorporated third-party notices.
+https://www.python.org/downloads/release/python-3152/
+https://github.com/python/cpython/tree/v3.15.2
+
+PySide6, Shiboken6 and Qt 6.12.1. See the package metadata, upstream license
+notices and SPDX manifests in this folder for component-level information.
+The runtime uses the Core, GUI, Widgets, Network, OpenGL and Multimedia
+libraries and the FFmpeg multimedia plugin from the Windows wheels.
+https://pypi.org/project/PySide6/6.12.1/
+https://code.qt.io/cgit/pyside/pyside-setup.git/
+https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/
+https://doc.qt.io/qt-6/qtmodules-attribution.html
+https://doc.qt.io/qt-6/qtmultimedia-attribution-ffmpeg.html
+
+Qt's FFmpeg libraries are separate DLLs. FFmpeg source and licensing:
+https://ffmpeg.org/download.html
+https://ffmpeg.org/legal.html
+
+Microsoft C/C++ redistributable runtime DLLs accompany the Python and Qt builds.
+The Windows launcher uses the system .NET Framework 4.x runtime.
+
+pocketScreen is independently distributed by its developer through the Apple
+App Store. The sender app is not included in this Windows package.
