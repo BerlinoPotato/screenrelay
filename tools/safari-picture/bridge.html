@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Pair with laptop</title>
+<style>body{font:17px/1.5 system-ui;background:#f3f7f6;color:#203d49;max-width:30rem;margin:10vh auto;padding:1rem}button{font:inherit;padding:.65rem 1rem;background:#285461;color:white;border:0;border-radius:.4rem}</style>
+<h1>Pair with laptop</h1><p id="status">Checking this invitation…</p><button disabled>Open sender in Safari</button>
+<script>
+const site='https://berlinopotato.github.io',button=document.querySelector('button'),statusText=document.querySelector('#status');
+let sender,offer;
+fetch(location.pathname+'offer').then(async r=>{if(!r.ok)throw Error();offer=await r.text();button.disabled=false;statusText.textContent='Keep this tab open while sharing.'}).catch(()=>statusText.textContent='This invitation expired. Start a new test on Windows.');
+button.onclick=()=>{sender=window.open(site+'/screenrelay/safari-picture/#'+encodeURIComponent(location.origin),'_blank');if(!sender)statusText.textContent='Allow the sender tab to open, then try again.'};
+addEventListener('message',async e=>{
+  if(e.origin!==site||e.source!==sender||!sender)return;
+  if(e.data?.type==='ready')sender.postMessage({type:'offer',data:offer},site);
+  if(e.data?.type==='answer'){try{let r=await fetch(location.pathname+'answer',{method:'POST',body:e.data.data});if(!r.ok)throw Error();statusText.textContent='Connection details sent to Windows.'}catch{statusText.textContent='Pairing expired. Start a new test on Windows.'}}
+});
+</script></html>

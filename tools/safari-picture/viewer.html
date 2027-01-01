@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Safari picture test | Screen Relay</title>
+<style>body{font:17px/1.5 system-ui;max-width:60rem;margin:4vh auto;padding:1rem;color:#203d49;background:#f3f7f6}h1{font:2.4rem Georgia,serif}button{font:inherit;padding:.55rem .85rem;border:1px solid #afc1c2;border-radius:.4rem}img{width:210px}video{width:100%;max-height:74vh;object-fit:contain;background:#172529}a{color:#245568;overflow-wrap:anywhere}</style>
+<small>Screen Relay / Picture test 0.1</small><h1>iPhone or iPad screen</h1><p id="status" role="status">Start the test with both devices on the same private Wi-Fi.</p><button id="start">Start test</button> <button id="end" hidden>Stop test</button>
+<section id="invite" hidden><p>Scan with your iPhone Camera, then tap <strong>Open sender in Safari</strong>.</p><img alt="Pair this phone"><details><summary>Phone setup link</summary><a id="link"></a></details></section>
+<video autoplay muted playsinline hidden></video>
+<script>
+const $=s=>document.querySelector(s),statusText=$('#status'),video=$('video');let pc;
+async function reset(msg){const old=pc;pc=null;if(old){old.onconnectionstatechange=null;old.close()}video.srcObject=null;video.hidden=true;$('#invite').hidden=true;$('#end').hidden=true;$('#start').disabled=false;statusText.textContent=msg}
+$('#start').onclick=async()=>{
+  $('#start').disabled=true;statusText.textContent='Preparing the invitation…';
+  const peer=pc=new RTCPeerConnection({iceServers:[]});
+  try{
+    peer.addTransceiver('video',{direction:'recvonly'});
+    peer.ontrack=e=>{video.srcObject=new MediaStream([e.track]);video.play().catch(()=>{})};
+    video.onplaying=()=>{if(pc===peer){video.hidden=false;$('#invite').hidden=true;statusText.textContent='Receiving picture. Check that the stopwatch keeps advancing.'}};
+    peer.onconnectionstatechange=()=>{if(['disconnected','failed'].includes(peer.connectionState)){video.hidden=true;statusText.textContent='Phone disconnected. Stop the test to pair again.'}};
+    await peer.setLocalDescription(await peer.createOffer());
+    for(let i=0;i<80&&peer.iceGatheringState!=='complete';i++)await new Promise(r=>setTimeout(r,100));
+    const r=await fetch('/start',{method:'POST',body:peer.localDescription.sdp});if(!r.ok)throw Error();
+    const info=await r.json();$('#invite img').src='/qr/'+info.id;$('#link').href=$('#link').textContent=info.link;$('#invite').hidden=false;$('#end').hidden=false;
+    statusText.textContent='Waiting for your iPhone or iPad.';
+    while(pc===peer){const a=await fetch('/answer/'+info.id);if(pc!==peer)return;if(a.status===200){await peer.setRemoteDescription({type:'answer',sdp:await a.text()});return}if(a.status!==204)throw Error();await new Promise(r=>setTimeout(r,500))}
+  }catch{if(pc===peer)reset('Pairing failed or expired. Start a new test.')}
+};
+$('#end').onclick=async()=>{await fetch('/end',{method:'POST'});reset('Test stopped.')};
+</script></html>
