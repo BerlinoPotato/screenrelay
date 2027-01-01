@@ -19,7 +19,11 @@ async function pair() {
   try {
     current.addTransceiver('video', {direction: 'recvonly'});
     current.ontrack = e => {
-      if (peer === current) video.srcObject = new MediaStream([e.track]);
+      if (peer !== current) return;
+      video.srcObject = new MediaStream([e.track]);
+      video.play().catch(() => {
+        if (peer === current) closePeer('Video playback could not start. Pair again.');
+      });
     };
     current.onconnectionstatechange = () => {
       if (current.connectionState === 'failed') closePeer('Connection failed. Check the private Wi-Fi and pair again.');

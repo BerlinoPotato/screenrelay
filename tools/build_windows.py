@@ -13,7 +13,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / ".build" / "portable-runtime"
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 RELEASE = ROOT / "release" / f"Screen Relay {VERSION}"
 PYTHON = Path(sys.base_prefix)
 SITE = PYTHON / "Lib" / "site-packages"

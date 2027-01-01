@@ -17,7 +17,7 @@ from PySide6.QtMultimedia import QMediaPlayer, QAudioBufferOutput
 from PySide6.QtMultimediaWidgets import QVideoWidget
 import screenrelay
 root = Path(sys.executable).resolve().parent.parent
-assert screenrelay.VERSION == '0.4.0', 'Packaged application version is stale'
+assert screenrelay.VERSION == '0.4.1', 'Packaged application version is stale'
 for asset in ("viewer.yml", "viewer.html", "viewer.js", "web_viewer.py", "safari-viewer.html", "safari-bridge.html", "safari-viewer.js", "safari_pairing.py"):
     assert (root / "app" / asset).is_file(), f"Missing viewer asset {asset}"
 for guide in ("Guide.html", "native-setup.html"):
