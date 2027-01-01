@@ -1,4 +1,4 @@
-Screen Relay 0.3.0 for Windows x64
+Screen Relay 0.4.0 for Windows x64
 
 The controller, Windows launcher and offline guide are part of this project.
 Project Nayuki QR Code Generator 1.8.0 (MIT) is included in app/qrcodegen.py

@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Share screen | Screen Relay</title>
+<style>:root{font:17px/1.5 system-ui;color:#203d49;background:#f3f7f6}main{max-width:31rem;margin:10vh auto;padding:1rem}h1{font:2.4rem Georgia,serif}button{font:inherit;padding:.65rem 1rem;border:1px solid #afc1c2;border-radius:.4rem;background:#285461;color:white}button:disabled{opacity:.55}</style>
+<main><small>Screen Relay / Safari</small><h1>Share your screen</h1><p id="status" role="status">On Windows, open Screen Relay and click Open web viewer. Scan the QR with your iPhone or iPad Camera to pair.</p><button id="share" disabled>Share screen</button> <button id="stop" hidden>Stop sharing</button>
+</main>
+<script>
+'use strict';
+const statusText=document.querySelector('#status'),share=document.querySelector('#share'),stop=document.querySelector('#stop');
+const bridge=window.opener;
+let origin,offer,pc,media,attempt=0;
+try{const u=new URL(decodeURIComponent(location.hash.slice(1)));const octets=u.hostname.split('.').map(Number);const [a,b]=octets;const local=octets.length===4 && (a===10 || (a===172 && b>=16 && b<=31) || (a===192 && b===168) || (a===169 && b===254));if(local && u.protocol==='http:' && u.origin===u.href.slice(0,-1)) origin=u.origin}catch{}
+history.replaceState(null,'',location.pathname);
+function send(type,data){if(bridge && origin)bridge.postMessage({type,data},origin)}
+function finish(message){
+  attempt++; if(media)media.getTracks().forEach(t=>t.stop());media=null;
+  if(pc){pc.onconnectionstatechange=null;pc.close();pc=null}
+  statusText.textContent=message;stop.hidden=true;share.disabled=true;
+}
+addEventListener('message',e=>{
+  if(!bridge||!origin||e.source!==bridge||e.origin!==origin||e.data?.type!=='offer'||offer)return;
+  offer=e.data.data;
+  if(!navigator.mediaDevices?.getDisplayMedia){statusText.textContent='Screen sharing is unavailable in this browser. Open in Safari on iOS or iPadOS 27.';return}
+  statusText.textContent='Paired with the laptop. Sharing will send picture only.';share.disabled=false;
+});
+if(bridge&&origin){statusText.textContent='Connecting to the laptop invitation…';send('ready')}
+share.onclick=async()=>{
+  const id=++attempt; share.disabled=true;
+  try{
+    const capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+    if(id!==attempt){capture.getTracks().forEach(t=>t.stop());return}
+    media=capture;stop.hidden=false;statusText.textContent='Connecting the picture to Windows…';
+    const track=media.getVideoTracks()[0];if(!track)throw Error();
+    track.onended=()=>finish('Screen sharing ended. Scan the current QR on the laptop.');
+    const peer=pc=new RTCPeerConnection({iceServers:[]});
+    peer.onconnectionstatechange=()=>{
+      if(peer.connectionState==='connected')statusText.textContent='Connected. Open Clock → Stopwatch and tap Start. Watch the seconds on Windows.';
+      if(peer.connectionState==='disconnected'){statusText.textContent='Connection interrupted.';setTimeout(()=>{if(pc===peer && peer.connectionState==='disconnected')finish('Laptop disconnected. Scan the current QR to reconnect.')},5000)}
+      if(peer.connectionState==='failed')finish('The Wi-Fi connection failed. Pair again from the laptop.');
+    };
+    await peer.setRemoteDescription({type:'offer',sdp:offer});peer.addTrack(track,media);
+    await peer.setLocalDescription(await peer.createAnswer());
+    for(let i=0;i<80&&peer.iceGatheringState!=='complete'&&attempt===id;i++)await new Promise(r=>setTimeout(r,100));
+    if(id!==attempt)return;send('answer',peer.localDescription.sdp);
+  }catch(e){finish(e.name==='NotAllowedError'?'Sharing permission was declined. Scan the current QR on the laptop to retry.':'Safari could not start the picture. Scan the current QR on the laptop to retry.')}
+};
+stop.onclick=()=>finish('Sharing stopped. Scan the current QR on the laptop.');
+addEventListener('pagehide',()=>finish('Sharing ended.'));
+</script></html>

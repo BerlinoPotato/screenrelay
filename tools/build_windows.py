@@ -13,7 +13,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / ".build" / "portable-runtime"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 RELEASE = ROOT / "release" / f"Screen Relay {VERSION}"
 PYTHON = Path(sys.base_prefix)
 SITE = PYTHON / "Lib" / "site-packages"
@@ -110,9 +110,10 @@ def assemble(archive):
             raise ValueError("Invalid runtime manifest path")
         contents[Path(relative)] = src
     app = ROOT / "app"
-    for src in [*app.glob("*.py"), app / "receiver.yml", app / "viewer.yml", app / "viewer.html", app / "viewer.js"]:
+    for src in [*app.glob("*.py"), app / "receiver.yml", app / "viewer.yml", app / "viewer.html", app / "viewer.js",
+                app / "safari-viewer.html", app / "safari-viewer.js", app / "safari-bridge.html"]:
         contents[Path("app") / src.name] = src
-    for guide in ("Guide.html", "native-setup.html"):
+    for guide in ("Guide.html", "native-setup.html", "safari-setup.html"):
         contents[Path(guide)] = ROOT / "docs" / guide
     for relative, src in contents.items():
         put(src, RELEASE / relative)

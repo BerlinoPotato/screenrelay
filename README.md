@@ -1,16 +1,12 @@
 # Screen Relay
 
-View your iPhone or iPad screen and hear available app audio on a Windows laptop on the same private Wi-Fi.
+Mirror an iPhone or iPad screen from Safari to a Windows laptop over private Wi-Fi. The Safari sender shares picture only.
 
-[Download Screen Relay 0.3.0 for Windows x64](https://github.com/BerlinoPotato/screenrelay/releases/download/v0.3.0/ScreenRelay-0.3.0-windows-x64.zip) or [open the setup guide](https://berlinopotato.github.io/screenrelay/Guide.html#guide).
+[Download Windows 0.4.0](https://github.com/BerlinoPotato/screenrelay/releases/download/v0.4.0/ScreenRelay-0.4.0-windows-x64.zip) | [Safari setup guide](https://berlinopotato.github.io/screenrelay/safari-setup.html)
 
-## With Windows and an iPhone or iPad
+Extract the entire ZIP, open **Screen Relay.exe** and click **Open web viewer**. Scan the laptop QR with Camera on iOS or iPadOS 27. Tap **Open sender in Safari**, then **Share screen** and approve. Switch to the app you want to show. Use **Full screen** on Windows to fit the entire picture.
 
-1. Extract the complete ZIP, run **Screen Relay.exe** and click **Open web viewer**.
-2. Open Camera on the phone and scan the laptop QR. Copy the server URL from the phone page. In pocketScreen, choose **RTMP**, paste the URL and enter the four digits shown.
-3. Choose **App audio** and tap **Start Broadcast**. Switch to the app you want to show. Click **Enable sound** on the laptop. **Full screen** keeps all four edges visible. A portrait device leaves space beside the picture on a wide monitor.
-
-For a separate playback window sized to the device picture, click **Start receiver** when opening Screen Relay. Each new session has its own QR and four-digit key. Use a trusted private network because the local RTMP connection carries media without transport encryption. GitHub Pages hosts the setup instructions. The receiver and browser player run on the laptop. Apps can restrict capture of protected content.
+The LAN pairing page passes connection details to the HTTPS sender on GitHub Pages. Picture travels directly between the browsers over WebRTC. Windows must permit inbound connections on the selected private network. **Other senders** opens the existing RTMP viewer.
 
 ## Native sender for iOS and iPadOS 27
 

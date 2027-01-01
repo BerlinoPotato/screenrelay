@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import socket
 import subprocess
+import time
 
 from phone_setup import PhoneSetup
 from winjob import OwnedProcess
@@ -125,6 +126,14 @@ class Session:
         except (OSError, RuntimeError):
             # The controller can still show the two working RTMP fields.
             pass
+
+    @property
+    def safari_pairing(self):
+        return self._setup.safari
+
+    @property
+    def safari_receiving(self):
+        return self._setup is not None and 0 < time.monotonic() - self.safari_pairing.last_picture < 7
 
     def open_web_viewer(self):
         if not self.setup_url:

@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from qrcodegen import QrCode
 from receiver import Interface, ReceiverError, Session, discover_interfaces
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -338,9 +338,9 @@ class ReceiverWindow(QWidget):
 
     def _open_guide(self):
         path = self.guide_path
-        native_guide = path.with_name("native-setup.html")
-        if self.viewer_active and native_guide.is_file():
-            path = native_guide
+        if self.viewer_active:
+            path = next((candidate for candidate in (path.with_name("safari-setup.html"),
+                         path.with_name("native-setup.html")) if candidate.is_file()), path)
         dest = QUrl.fromLocalFile(str(path.resolve()))
         if path == self.guide_path:
             dest.setFragment("guide")
@@ -356,7 +356,10 @@ class ReceiverWindow(QWidget):
         self.viewer_requested = False
         try:
             url = self.session.open_web_viewer()
-            if not self.browser_opener(QUrl(url)):
+            launch_url = QUrl(url)
+            if launch_url.path() == "/" and launch_url.hasFragment():
+                launch_url.setPath("/safari")
+            if not self.browser_opener(launch_url):
                 raise ReceiverError("Windows could not open the default browser. Check your default browser and retry.")
         except ReceiverError as exc:
             self._render(self.phase, str(exc))
@@ -499,7 +502,7 @@ class ReceiverWindow(QWidget):
                     self._render("waiting")
                     if self.viewer_requested:
                         self._open_viewer()
-                if status == 404:
+                if status == 404 and not (self.viewer_active and getattr(s, "safari_receiving", False)):
                     self.first_frame_deadline = self.decode_attempts = 0
                     if self.player is not None:
                         self._release_player()

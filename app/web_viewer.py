@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request
 
 from phone_setup import SessionHTTPServer
+from safari_pairing import read_video_description
 from qrcodegen import QrCode
 from winjob import OwnedProcess
 
@@ -35,11 +36,12 @@ START_SCRIPT = b"""'use strict';
 (async () => {
   const invitation = location.hash.slice(1);
   if (!invitation) return;
+  const safari = location.pathname === '/safari';
   history.replaceState(null, '', '/');
   try {
     const reply = await fetch('/join', {method: 'POST',
       headers: {'X-Screen-Relay-Invite': invitation}});
-    if (reply.ok) location.replace((await reply.json()).page);
+    if (reply.ok) location.replace((await reply.json()).page + (safari ? 'safari/' : ''));
   } catch {}
 })();
 """
@@ -94,7 +96,7 @@ class _ViewerRequest(BaseHTTPRequestHandler):
             self.reply(403)
         elif server.stopping.is_set():
             self.reply(410, REOPEN)
-        elif self.path in ("/", "/start.js", "/join"):
+        elif self.path in ("/", "/safari", "/start.js", "/join"):
             return self.path
         elif not self.path.startswith(server.path):
             self.reply(404, REOPEN)
@@ -109,12 +111,18 @@ class _ViewerRequest(BaseHTTPRequestHandler):
         if item is None:
             return
         server = self.server
-        if item == "/":
+        if item in ("/", "/safari"):
             self.reply(200, LANDING, "text/html; charset=utf-8")
         elif item == "/start.js":
             self.reply(200, START_SCRIPT, "text/javascript")
         elif item in server.assets:
             self.reply(200, *server.assets[item])
+        elif item.startswith(("safari/answer/", "safari/live/", "safari/playing/")):
+            self.reply(*server.session.safari_pairing.exchange(item.split("/")[-1], item.split("/")[1]))
+        elif item.startswith("safari/qr/"):
+            token = item.split("/")[-1]
+            status, _ = server.session.safari_pairing.exchange(token, "offer")
+            self.reply(status, _qr_svg(server.safari_link(token)) if status == 200 else b"", "image/svg+xml")
         elif item == "state":
             state = {"sharing": server.session.probe() == 200,
                      "stopped": server.stop_requested.is_set()}
@@ -144,6 +152,13 @@ class _ViewerRequest(BaseHTTPRequestHandler):
                 return
             self.reply(200, json.dumps({"page": self.server.path}).encode(), "application/json",
                        cookie=f"{self.server.cookie}; Path={self.server.path}; HttpOnly; SameSite=Strict")
+        elif item == "safari/offer":
+            offer = read_video_description(self)
+            if offer is None:
+                self.reply(400)
+            else:
+                token = self.server.session.safari_pairing.begin(offer)
+                self.reply(200, json.dumps({"token": token, "link": self.server.safari_link(token)}).encode(), "application/json")
         elif item != "stop":
             self.reply(404)
         elif self.headers.get_all("X-Screen-Relay") != ["stop"]:
@@ -172,6 +187,8 @@ class WebViewer(SessionHTTPServer):
                                      key=escape(session.key)).encode(), "text/html; charset=utf-8"),
             "viewer.js": ((HERE / "viewer.js").read_bytes(), "text/javascript"),
             "qr.svg": (_qr_svg(session.setup_url), "image/svg+xml"),
+            "safari/": ((HERE / "safari-viewer.html").read_bytes(), "text/html; charset=utf-8"),
+            "safari/viewer.js": ((HERE / "safari-viewer.js").read_bytes(), "text/javascript"),
         }
         config = HERE / "viewer.yml"
         if not config.is_file():
@@ -205,6 +222,9 @@ class WebViewer(SessionHTTPServer):
             self.origin = "http://" + self.host
             self.start()
             cleanup.pop_all()
+
+    def safari_link(self, token):
+        return "http://" + urlsplit(self.session.setup_url).netloc + "/safari/" + token + "/"
 
     def new_invitation(self):
         with self.invitation_lock:

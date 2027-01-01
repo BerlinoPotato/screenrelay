@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Safari setup | Screen Relay</title>
+<style>body{max-width:36rem;margin:7vh auto;padding:1rem;font:17px/1.6 system-ui;color:#203d49;background:#f3f7f6}h1{font:2.4rem Georgia,serif}button{font:inherit;padding:.4rem 1rem;border:1px solid #b5c5c9;border-radius:.4rem}details{margin:1rem 0}</style>
+<h1>Share from Safari</h1><p id="step"></p><p id="action"></p><details><summary>I'm stuck</summary><p id="help"></p></details><button id="back">Back</button> <button id="next">Next</button>
+<script>
+const steps=[
+["On Windows","Connect both devices to the same private Wi-Fi. Open Screen Relay.exe and click Open web viewer.","Extract the entire ZIP before opening the app. If several networks appear, select the one shared with your phone."],
+["On iPhone or iPad","Open Camera, scan the laptop QR and tap its link. Tap Open sender in Safari.","Use the current QR. If the first page cannot open, check that the private network allows connections to the Windows receiver and that Wi-Fi permits devices to reach each other."],
+["Start sharing","In Safari, tap Share screen and approve. The laptop shows the live picture. Switch to the app you want to show.","Safari on iOS or iPadOS 27 must support screen capture. Internet access loads the sender page. If a pairing page expired, click Pair again on Windows."],
+["Stop sharing","Use the system sharing indicator on your device, or return to Safari and tap Stop sharing. Click Stop receiver to close the Windows session.","Use Full screen in the laptop viewer to see the entire device picture. Source and monitor proportions can differ."]];
+let i=0;function draw(){step.textContent=(i+1)+' of '+steps.length+' ? '+steps[i][0];action.textContent=steps[i][1];help.textContent=steps[i][2];back.disabled=!i;next.disabled=i===steps.length-1;document.querySelector('details').open=false}
+back.onclick=()=>{if(i)i--;draw()};next.onclick=()=>{if(i+1<steps.length)i++;draw()};draw()</script></html>

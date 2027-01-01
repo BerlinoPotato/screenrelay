@@ -8,6 +8,8 @@ import socket
 from socketserver import ThreadingTCPServer
 from string import Template
 from threading import Event, Lock, Thread
+from pathlib import Path
+from safari_pairing import SafariPairing, read_video_description
 
 
 _PAGE = Template("""<!doctype html>
@@ -72,9 +74,42 @@ for (const button of document.querySelectorAll('button[data-field]')) {
 
 
 class _Request(BaseHTTPRequestHandler):
+    def safari(self, post):
+        server = self.server
+        host = "%s:%s" % server.server_address
+        if (self.headers.get_all("Host") != [host] or server.stopping.is_set()
+                or ipaddress.IPv4Address(self.client_address[0]) not in server.network
+                or (post and self.headers.get_all("Origin") != ["http://" + host])):
+            self.reply(403)
+            return
+        parts = self.path.split("/")
+        if len(parts) != 4 or parts[1] != "safari":
+            self.reply(404)
+            return
+        _, _, token, action = parts
+        if not post and action in ("", "offer"):
+            status, body = server.safari.exchange(token, "offer")
+            if status == 200 and not action:
+                self.reply(200, server.bridge)
+            else:
+                self.reply(status, body, "text/plain")
+        elif post and action == "answer":
+            data = read_video_description(self)
+            if data is None:
+                self.reply(400)
+            else:
+                self.reply(*server.safari.exchange(token, "submit", data))
+        else:
+            self.reply(404)
+
+    def do_POST(self):
+        self.safari(True)
+
     def do_GET(self):
         server = self.server
-        if ipaddress.IPv4Address(self.client_address[0]) not in server.network:
+        if self.path.startswith("/safari/"):
+            self.safari(False)
+        elif ipaddress.IPv4Address(self.client_address[0]) not in server.network:
             self.reply(403)
         elif server.stopping.is_set() or self.path != server.path:
             self.reply(404)
@@ -93,7 +128,7 @@ class _Request(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+                         "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
         if body:
             self.wfile.write(body)
@@ -167,6 +202,8 @@ class SessionHTTPServer(ThreadingTCPServer):
 class PhoneSetup(SessionHTTPServer):
     def __init__(self, address, port, network, server_url, key):
         self.network = network
+        self.safari = SafariPairing()
+        self.bridge = Path(__file__).with_name("safari-bridge.html").read_bytes()
         self.path = "/setup/" + secrets.token_urlsafe(16)
         self.page = _PAGE.substitute(server=escape(server_url), key=escape(key)).encode()
         self.pairing = json.dumps({"version": 1, "name": socket.gethostname(),
