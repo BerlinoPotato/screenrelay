@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Share screen | Screen Relay</title>
 <style>:root{font:17px/1.5 system-ui;color:#203d49;background:#f3f7f6}main{max-width:31rem;margin:10vh auto;padding:1rem}h1{font:2.4rem Georgia,serif}button{font:inherit;padding:.65rem 1rem;border:1px solid #afc1c2;border-radius:.4rem;background:#285461;color:white}button:disabled{opacity:.55}</style>
-<main><small>Screen Relay / Picture test 0.1</small><h1>Share your screen</h1><p id="status" role="status">Open the laptop viewer, scan its QR with Camera, then tap Open sender in Safari.</p><button id="share" disabled>Share screen</button> <button id="stop" hidden>Stop sharing</button></main>
+<main><small>Screen Relay / Picture test 0.2</small><h1>Share your screen</h1><p id="status" role="status">Open the laptop viewer, scan its QR with Camera, then tap Open sender in Safari.</p><button id="share" disabled>Share screen</button> <button id="stop" hidden>Stop sharing</button>
+<section id="check" hidden><p>The check records a silent clip in this tab for you to review. Open Clock → Stopwatch and let it run for 10 seconds. Return here and tap Finish check.</p><button id="record">Start stopwatch check</button> <button id="finish" hidden>Finish check</button><video id="review" controls playsinline muted hidden style="width:100%;max-height:60vh;margin-top:1rem"></video><button id="clear" hidden>Discard clip</button></section></main>
 <script>
 'use strict';
 const statusText=document.querySelector('#status'),share=document.querySelector('#share'),stop=document.querySelector('#stop');
@@ -21,6 +22,37 @@ addEventListener('message',e=>{
   statusText.textContent='Paired with the laptop. Sharing will send picture only.';share.disabled=false;
 });
 if(bridge&&origin){statusText.textContent='Connecting to the laptop invitation…';send('ready')}
+else{
+  document.querySelector('h1').textContent='Does sharing continue in Clock?';share.hidden=true;
+  const check=document.querySelector('#check'),record=document.querySelector('#record'),finishButton=document.querySelector('#finish'),review=document.querySelector('#review'),clear=document.querySelector('#clear');
+  check.hidden=false;
+  const supported=!!(navigator.mediaDevices?.getDisplayMedia&&window.MediaRecorder);
+  statusText.textContent=supported?'Try this directly on your iPhone or iPad. The clip stays on this device.':'This browser does not expose the screen capture and recording features needed for this check.';
+  record.disabled=!supported;
+  let stream,recorder,clip,timer;
+  function discard(){review.pause();review.removeAttribute('src');review.load();if(clip)URL.revokeObjectURL(clip);clip=null;review.hidden=clear.hidden=true}
+  function endCheck(){if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop());clearTimeout(timer)}
+  clear.onclick=()=>{discard();statusText.textContent='Clip discarded.'};
+  record.onclick=async()=>{
+    discard();record.disabled=true;
+    try{
+      stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+      const chunks=[];recorder=new MediaRecorder(new MediaStream(stream.getVideoTracks()));
+      recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+      recorder.onstop=()=>{
+        clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());finishButton.hidden=true;record.disabled=false;
+        if(!chunks.length){statusText.textContent='Safari returned no recorded picture.';return}
+        clip=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType}));review.src=clip;review.hidden=clear.hidden=false;
+        statusText.textContent='Play the clip. Do you see Clock with the stopwatch seconds advancing?';
+      };
+      recorder.start(1000);stream.getVideoTracks()[0].onended=endCheck;finishButton.hidden=false;
+      statusText.textContent='Recording. Switch to Clock now, then come back here and tap Finish check.';
+      timer=setTimeout(endCheck,60000);
+    }catch(e){endCheck();record.disabled=false;statusText.textContent=e.name==='NotAllowedError'?'Screen sharing was declined. Tap Start stopwatch check to retry.':'Safari could not record the display on this device.'}
+  };
+  finishButton.onclick=endCheck;
+  addEventListener('pagehide',()=>{endCheck();discard()});
+}
 share.onclick=async()=>{
   const id=++attempt; share.disabled=true;
   try{
