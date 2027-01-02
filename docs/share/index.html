@@ -33,7 +33,7 @@ share.onclick=async()=>{
     const peer=pc=new RTCPeerConnection({iceServers:[]});
     peer.onconnectionstatechange=()=>{
       if(peer.connectionState==='connected')statusText.textContent='Connected. Open Clock → Stopwatch and tap Start. Watch the seconds on Windows.';
-      if(peer.connectionState==='disconnected'){statusText.textContent='Connection interrupted.';setTimeout(()=>{if(pc===peer && peer.connectionState==='disconnected')finish('Laptop disconnected. Scan the current QR to reconnect.')},5000)}
+      if(peer.connectionState==='disconnected')statusText.textContent='Connection interrupted. Waiting for the laptop.';
       if(peer.connectionState==='failed')finish('The Wi-Fi connection failed. Pair again from the laptop.');
     };
     await peer.setRemoteDescription({type:'offer',sdp:offer});peer.addTrack(track,media);

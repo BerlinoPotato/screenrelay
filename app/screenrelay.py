@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from qrcodegen import QrCode
 from receiver import Interface, ReceiverError, Session, discover_interfaces
 
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 

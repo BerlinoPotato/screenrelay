@@ -2,7 +2,7 @@
 
 Mirror an iPhone or iPad screen from Safari to a Windows laptop over private Wi-Fi. The Safari sender shares picture only.
 
-[Download Windows 0.4.1](https://github.com/BerlinoPotato/screenrelay/releases/download/v0.4.1/ScreenRelay-0.4.1-windows-x64.zip) | [Safari setup guide](https://berlinopotato.github.io/screenrelay/safari-setup.html)
+[Download Windows 0.4.2](https://github.com/BerlinoPotato/screenrelay/releases/download/v0.4.2/ScreenRelay-0.4.2-windows-x64.zip) | [Safari setup guide](https://berlinopotato.github.io/screenrelay/safari-setup.html)
 
 Extract the entire ZIP, open **Screen Relay.exe** and click **Open web viewer**. Scan the laptop QR with Camera on iOS or iPadOS 27. Tap **Open sender in Safari**, then **Share screen** and approve. Switch to the app you want to show. Use **Full screen** on Windows to fit the entire picture.
 

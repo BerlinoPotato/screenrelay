@@ -2,10 +2,17 @@
 const byId = id => document.getElementById(id);
 const video = byId('video'), statusText = byId('status');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-let peer, stopped = false;
+let peer, stopped = false, interrupted = false, recoveryFrame;
+
+function cancelRecoveryFrame() {
+  if (recoveryFrame !== undefined) video.cancelVideoFrameCallback(recoveryFrame);
+  recoveryFrame = undefined;
+}
 
 function closePeer(message) {
   if (peer) { peer.onconnectionstatechange = null; peer.close(); peer = null; }
+  cancelRecoveryFrame();
+  interrupted = false;
   video.srcObject = null;
   for (const id of ['pair', 'full', 'video']) byId(id).hidden = true;
   byId('retry').hidden = stopped;
@@ -28,10 +35,18 @@ async function pair() {
     current.onconnectionstatechange = () => {
       if (current.connectionState === 'failed') closePeer('Connection failed. Check the private Wi-Fi and pair again.');
       if (current.connectionState === 'disconnected') {
-        statusText.textContent = 'Connection interrupted.';
-        setTimeout(() => {
-          if (peer === current && current.connectionState === 'disconnected') closePeer('Phone disconnected.');
-        }, 5000);
+        cancelRecoveryFrame();
+        interrupted = true;
+        statusText.textContent = 'Connection interrupted. Waiting for picture.';
+      } else if (current.connectionState === 'connected' && interrupted) {
+        cancelRecoveryFrame();
+        recoveryFrame = video.requestVideoFrameCallback(() => {
+          recoveryFrame = undefined;
+          if (peer === current && current.connectionState === 'connected') {
+            interrupted = false;
+            showPicture();
+          }
+        });
       }
     };
     await current.setLocalDescription(await current.createOffer());
@@ -47,7 +62,7 @@ async function pair() {
     statusText.textContent = 'Waiting for your iPhone or iPad.';
     let paired = false;
     while (current === peer) {
-      const operation = !paired ? 'answer' : video.hidden ? 'live' : 'playing';
+      const operation = !paired ? 'answer' : (video.hidden || interrupted) ? 'live' : 'playing';
       const reply = await fetch(operation + '/' + token, {signal: AbortSignal.timeout(4500)});
       if (current !== peer) return;
       if (reply.status === 200 && !paired) {
@@ -55,7 +70,7 @@ async function pair() {
         paired = true;
         statusText.textContent = 'Connecting to your device…';
         setTimeout(() => {
-          if (peer === current && !video.videoWidth) closePeer('No picture arrived. Check that the devices can communicate on this Wi-Fi, then pair again.');
+          if (peer === current && !interrupted && !video.videoWidth) closePeer('No picture arrived. Check that the devices can communicate on this Wi-Fi, then pair again.');
         }, 20000);
       } else if (reply.status !== 204) throw Error();
       await delay(paired ? 1800 : 700);
@@ -64,12 +79,13 @@ async function pair() {
     if (current === peer) closePeer('The receiver or invitation is unavailable. Pair again or reopen the viewer.');
   }
 }
-video.onplaying = () => {
+function showPicture() {
   if (!peer || !video.videoWidth) return;
   video.hidden = byId('full').hidden = false;
   byId('pair').hidden = true;
   statusText.textContent = 'Receiving live picture';
-};
+}
+video.onplaying = () => { if (!interrupted) showPicture(); };
 byId('retry').onclick = pair;
 byId('full').onclick = () => video.requestFullscreen().catch(() => {statusText.textContent = 'Full screen is unavailable.'});
 byId('copy').onclick = async () => {
